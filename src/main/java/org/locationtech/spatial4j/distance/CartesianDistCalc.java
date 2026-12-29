@@ -40,17 +40,22 @@ public class CartesianDistCalc extends AbstractDistanceCalculator {
 
   @Override
   public double distance(Point from, double toX, double toY) {
-    double xSquaredPlusYSquared = distanceSquared(from.getX(), from.getY(), toX, toY);
+    double deltaX = from.getX() - toX;
+    double deltaY = from.getY() - toY;
+    double sum = squaredLength(deltaX, deltaY);
     if (squared)
-      return xSquaredPlusYSquared;
+      return sum;
 
-    return Math.sqrt(xSquaredPlusYSquared);
+    return needsScaling(sum) ? Math.hypot(deltaX, deltaY) : Math.sqrt(sum);
   }
 
-  private static double distanceSquared(double fromX, double fromY, double toX, double toY) {
-    double deltaX = fromX - toX;
-    double deltaY = fromY - toY;
+  private static double squaredLength(double deltaX, double deltaY) {
     return deltaX*deltaX + deltaY*deltaY;
+  }
+
+  // A representable length can have an overflowing or subnormal square.
+  private static boolean needsScaling(double sum) {
+    return sum == Double.POSITIVE_INFINITY || sum < Double.MIN_NORMAL;
   }
 
   /**
@@ -60,7 +65,7 @@ public class CartesianDistCalc extends AbstractDistanceCalculator {
   // TODO add to generic DistanceCalculator and develop geo versions.
   public double distanceToLineSegment(Point point, double vX, double vY, double wX, double wY) {
     // Translated from: http://bl.ocks.org/mbostock/4218871
-    double d = distanceSquared(vX, vY, wX, wY);
+    double d = squaredLength(vX - wX, vY - wY);
     double toX;
     double toY;
     if (d <= 0) {
@@ -87,7 +92,11 @@ public class CartesianDistCalc extends AbstractDistanceCalculator {
   public boolean within(Point from, double toX, double toY, double distance) {
     double deltaX = from.getX() - toX;
     double deltaY = from.getY() - toY;
-    return deltaX*deltaX + deltaY*deltaY <= distance*distance;
+    double sum = squaredLength(deltaX, deltaY);
+    if (needsScaling(sum))
+      return Math.hypot(deltaX, deltaY) <= Math.abs(distance);
+
+    return sum <= distance*distance;
   }
 
   @Override
